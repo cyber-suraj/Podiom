@@ -247,3 +247,44 @@ func TestProfileNodeEqual(t *testing.T) {
 		})
 	}
 }
+
+func TestEditConfigWithoutDocument(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		raw  string
+	}{
+		{"empty", ""},
+		{"whitespace", "\n  \n"},
+		{"comment only", "# starter config\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(path, []byte(tc.raw), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := RemoveAgent(path, "absent"); err != nil {
+				t.Fatal(err)
+			}
+			if err := RemoveProfile(path, "absent"); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(raw) != tc.raw {
+				t.Fatalf("removing absent entries rewrote the file: %q", raw)
+			}
+			if err := SetGlobal(path, Global{Provider: ProviderClaude, Model: "test-model"}); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Global.Provider != ProviderClaude || cfg.Global.Model != "test-model" {
+				t.Fatalf("global settings not saved: provider=%q model=%q", cfg.Global.Provider, cfg.Global.Model)
+			}
+		})
+	}
+}

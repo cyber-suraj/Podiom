@@ -236,6 +236,13 @@ func editFile(path string, edit func(root *yaml.Node) (bool, error)) error {
 	if err := yaml.Unmarshal(raw, &root); err != nil {
 		return fmt.Errorf("parse config for edit %s: %w", path, err)
 	}
+	// Empty and comment-only YAML has no node for the setters to edit.
+	if root.Kind == 0 {
+		root = yaml.Node{
+			Kind:    yaml.DocumentNode,
+			Content: []*yaml.Node{{Kind: yaml.MappingNode}},
+		}
+	}
 	changed, err := edit(&root)
 	if err != nil {
 		return err
